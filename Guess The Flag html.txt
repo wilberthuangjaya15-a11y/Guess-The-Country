@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Tebak Bendera Emoji</title>
+    <style>
+        :root {
+            --primary: #4361ee;
+            --primary-hover: #3a0ca3;
+            --bg: #f8f9fa;
+            --surface: #ffffff;
+            --text: #2b2d42;
+            --success: #2ecc71;
+            --error: #e74c3c;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: var(--surface);
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        h1 {
+            color: var(--primary);
+            margin-bottom: 1rem;
+            font-size: 1.8rem;
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 2rem;
+            font-weight: bold;
+            color: #8d99ae;
+            font-size: 0.9rem;
+        }
+
+        .flag-display {
+            font-size: 8rem;
+            margin: 1rem 0 2rem 0;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: default;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        button.option-btn {
+            background: white;
+            border: 2px solid #e9ecef;
+            padding: 1rem;
+            border-radius: 12px;
+            font-size: 1rem;
+            color: var(--text);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: 600;
+        }
+
+        button.option-btn:hover:not(:disabled) {
+            border-color: var(--primary);
+            background-color: #f0f4ff;
+            transform: translateY(-2px);
+        }
+
+        button.option-btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        /* Status colors for answers */
+        button.correct {
+            background-color: var(--success) !important;
+            border-color: var(--success) !important;
+            color: white !important;
+        }
+
+        button.wrong {
+            background-color: var(--error) !important;
+            border-color: var(--error) !important;
+            color: white !important;
+        }
+
+        .message-area {
+            height: 2rem;
+            margin-top: 1rem;
+            font-weight: bold;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            font-size: 1.1rem;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-top: 1rem;
+            box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+            transition: transform 0.2s;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+            transform: scale(1.05);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @media (max-width: 400px) {
+            .options-grid {
+                grid-template-columns: 1fr;
+            }
+            .flag-display {
+                font-size: 6rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="game-container">
+        <!-- Layar Mulai -->
+        <div id="start-screen">
+            <h1>🌏 Tebak Bendera</h1>
+            <div style="font-size: 4rem; margin: 20px;">🇯🇵 🇧🇷 🇮🇩</div>
+            <p>Uji pengetahuan geografimu!</p>
+            <p style="margin-top: 10px; color: #666;">Total 10 Ronde</p>
+            <button class="btn-primary" onclick="startGame()">Mulai Main</button>
+        </div>
+
+        <!-- Layar Game -->
+        <div id="game-screen" class="hidden">
+            <div class="stats-bar">
+                <span id="score-display">Skor: 0</span>
+                <span id="round-display">Ronde: 1/10</span>
+            </div>
+
+            <div class="flag-display" id="flag-emoji">🏳️</div>
+            
+            <div class="message-area" id="message"></div>
+
+            <div class="options-grid" id="options-container">
+                <!-- Tombol akan digenerate via JS -->
+            </div>
+            
+            <button id="next-btn" class="btn-primary hidden" onclick="nextRound()">Lanjut</button>
+        </div>
+
+        <!-- Layar Selesai -->
+        <div id="end-screen" class="hidden">
+            <h1>Permainan Selesai! 🎉</h1>
+            <div style="font-size: 5rem; margin: 20px;">🏆</div>
+            <h2 id="final-score">Skor Kamu: 0</h2>
+            <p id="final-message" style="margin: 15px 0;">Pesan</p>
+            <button class="btn-primary" onclick="startGame()">Main Lagi</button>
+        </div>
+    </div>
+
+    <script>
+        // Database Bendera
+        const countries = [
+            { name: "Indonesia", flag: "🇮🇩" },
+            { name: "Jepang", flag: "🇯🇵" },
+            { name: "Amerika Serikat", flag: "🇺🇸" },
+            { name: "Inggris", flag: "🇬🇧" },
+            { name: "Korea Selatan", flag: "🇰🇷" },
+            { name: "Brasil", flag: "🇧🇷" },
+            { name: "Jerman", flag: "🇩🇪" },
+            { name: "Prancis", flag: "🇫🇷" },
+            { name: "Italia", flag: "🇮🇹" },
+            { name: "Spanyol", flag: "🇪🇸" },
+            { name: "China", flag: "🇨🇳" },
+            { name: "India", flag: "🇮🇳" },
+            { name: "Rusia", flag: "🇷🇺" },
+            { name: "Australia", flag: "🇦🇺" },
+            { name: "Kanada", flag: "🇨🇦" },
+            { name: "Arab Saudi", flag: "🇸🇦" },
+            { name: "Turki", flag: "🇹🇷" },
+            { name: "Argentina", flag: "🇦🇷" },
+            { name: "Mesir", flag: "🇪🇬" },
+            { name: "Belanda", flag: "🇳🇱" },
+            { name: "Malaysia", flag: "🇲🇾" },
+            { name: "Singapura", flag: "🇸🇬" },
+            { name: "Thailand", flag: "🇹🇭" },
+            { name: "Vietnam", flag: "🇻🇳" },
+            { name: "Filipina", flag: "🇵🇭" },
+            { name: "Swiss", flag: "🇨🇭" },
+            { name: "Swedia", flag: "🇸🇪" },
+            { name: "Meksiko", flag: "🇲🇽" },
+            { name: "Afrika Selatan", flag: "🇿🇦" },
+            { name: "Portugal", flag: "🇵🇹" }
+        ];
+
+        let currentRound = 0;
+        let score = 0;
+        const totalRounds = 10;
+        let currentQuestion = null;
+        let gameActive = false;
+
+        // Elements
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const endScreen = document.getElementById('end-screen');
+        const flagDisplay = document.getElementById('flag-emoji');
+        const optionsContainer = document.getElementById('options-container');
+        const scoreDisplay = document.getElementById('score-display');
+        const roundDisplay = document.getElementById('round-display');
+        const messageDisplay = document.getElementById('message');
+        const nextBtn = document.getElementById('next-btn');
+
+        function startGame() {
+            score = 0;
+            currentRound = 0;
+            gameActive = true;
+            
+            // Tampilan UI
+            startScreen.classList.add('hidden');
+            endScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            
+            nextRound();
+        }
+
+        function nextRound() {
+            if (currentRound >= totalRounds) {
+                endGame();
+                return;
+            }
+
+            currentRound++;
+            
+            // Reset UI ronde ini
+            messageDisplay.textContent = "";
+            messageDisplay.style.color = "inherit";
+            nextBtn.classList.add('hidden');
+            optionsContainer.innerHTML = ""; // Bersihkan tombol lama
+            updateStats();
+
+            // Pilih bendera random
+            currentQuestion = getRandomQuestion();
+            flagDisplay.textContent = currentQuestion.flag;
+
+            // Buat opsi jawaban (1 benar, 3 salah)
+            let options = [currentQuestion];
+            while (options.length < 4) {
+                let randomDistractor = countries[Math.floor(Math.random() * countries.length)];
+                if (!options.includes(randomDistractor)) {
+                    options.push(randomDistractor);
+                }
+            }
+
+            // Acak posisi tombol
+            options = shuffleArray(options);
+
+            // Render tombol
+            options.forEach(country => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = country.name;
+                btn.onclick = () => checkAnswer(country, btn);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selected, btnElement) {
+            if (optionsContainer.querySelector('.correct')) return; // Mencegah klik ganda
+
+            const buttons = optionsContainer.querySelectorAll('.option-btn');
+            
+            // Cek jawaban
+            if (selected.name === currentQuestion.name) {
+                score++;
+                btnElement.classList.add('correct');
+                messageDisplay.textContent = "Benar! 🎉";
+                messageDisplay.style.color = "var(--success)";
+            } else {
+                btnElement.classList.add('wrong');
+                messageDisplay.textContent = `Salah! Itu bendera ${currentQuestion.name}`;
+                messageDisplay.style.color = "var(--error)";
+                
+                // Highlight jawaban yang benar
+                buttons.forEach(btn => {
+                    if (btn.textContent === currentQuestion.name) {
+                        btn.classList.add('correct');
+                    }
+                });
+            }
+
+            updateStats();
+            
+            // Disable semua tombol
+            buttons.forEach(btn => btn.disabled = true);
+            
+            // Tampilkan tombol lanjut
+            nextBtn.classList.remove('hidden');
+        }
+
+        function endGame() {
+            gameScreen.classList.add('hidden');
+            endScreen.classList.remove('hidden');
+            
+            document.getElementById('final-score').textContent = `Skor Akhir: ${score} / ${totalRounds}`;
+            
+            let msg = "";
+            if (score === 10) msg = "Sempurna! Kamu Ahli Geografi! 🌍";
+            else if (score >= 7) msg = "Hebat! Pengetahuanmu luas!";
+            else if (score >= 4) msg = "Lumayan, coba lagi ya!";
+            else msg = "Belajar lagi yuk! Semangat! 💪";
+            
+            document.getElementById('final-message').textContent = msg;
+        }
+
+        function getRandomQuestion() {
+            return countries[Math.floor(Math.random() * countries.length)];
+        }
+
+        function updateStats() {
+            scoreDisplay.textContent = `Skor: ${score}`;
+            roundDisplay.textContent = `Ronde: ${currentRound}/${totalRounds}`;
+        }
+
+        // Algoritma Fisher-Yates Shuffle
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+    </script>
+</body>
+</html>
